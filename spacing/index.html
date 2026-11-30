@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OmniShot MWCO · Polygon spacing</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fafbf8;color:#1d3431;font:16px/1.45 Inter,system-ui,-apple-system,sans-serif}
+main{max-width:1360px;margin:auto;padding:clamp(14px,3vw,38px)}
+.crumb{display:inline-flex;align-items:center;gap:6px;margin-bottom:14px;color:#176e61;text-decoration:none;font-size:.9rem;font-weight:500}
+.crumb:hover{text-decoration:underline}
+h1{font:500 clamp(26px,4vw,42px)/1.12 Georgia,serif;letter-spacing:-.035em;margin:0 0 12px}
+p{margin:5px 0 12px;color:#48615a}
+form,figcaption{display:flex;gap:12px 24px;align-items:center;flex-wrap:wrap}
+form{margin:14px 0}
+label{display:inline-flex;align-items:center;gap:8px}
+input{width:clamp(100px,16vw,190px);accent-color:#176e61}
+select{border:1px solid #b0c3b9;border-radius:5px;background:white;color:inherit;padding:4px;font:inherit}
+figure{margin:0}
+canvas{width:100%;aspect-ratio:5/3;display:block;border:1px solid #aebfb5;border-radius:5px;background:#fff;touch-action:none;cursor:crosshair}
+canvas:focus-visible,input:focus-visible,select:focus-visible,.crumb:focus-visible{outline:3px solid #246aae;outline-offset:2px}
+figcaption{margin-top:9px;font-size:.9rem}
+.key{display:inline-flex;align-items:center;gap:7px}
+.swatch{width:16px;height:8px;border-radius:2px;background:#15746a}
+.b{background:#b05428}
+.probe{background:none;border:1.5px dashed #243732;height:11px}
+output{font-variant-numeric:tabular-nums}
+#reading{font-weight:600}
+#gapNumber{min-width:3.3em}
+</style>
+</head>
+<body>
+<main>
+<a class="crumb" href="../">← OmniShot MWCO</a>
+<h1>Polygon spacing</h1>
+<p>Move the dashed window across the layout to sample its one-pixel outer contour. One grid cell represents 1 nm at wafer scale.</p>
+<form onsubmit="return false">
+  <label>Gap <input id="gap" type="range" min="0" max="28" step="1" value="19"><output id="gapNumber" for="gap">19 nm</output></label>
+  <label>Filter <select id="kernel"><option value="5">5 × 5</option><option value="11">11 × 11</option><option value="21" selected>21 × 21</option></select></label>
+  <label>View <select id="view"><option value="response">Spacing response</option><option value="layout">Layout only</option></select></label>
+</form>
+<figure>
+  <canvas id="map" width="1280" height="768" tabindex="0" aria-label="Two rectangular shots and a movable filter window. Click or drag, or use the arrow keys to move the window.">Interactive contour spacing map</canvas>
+  <figcaption>
+    <span class="key"><i class="swatch"></i>Shot A</span>
+    <span class="key"><i class="swatch b"></i>Shot B</span>
+    <span class="key"><i class="swatch probe"></i>Filter window</span>
+    <span id="reading" role="status"></span>
+  </figcaption>
+</figure>
+</main>
+<script>
+'use strict';
+const width=160, height=96, pixelsPerCell=8;
+const canvas=document.querySelector('#map'), ctx=canvas.getContext('2d');
+const gapControl=document.querySelector('#gap'), filterControl=document.querySelector('#kernel');
+const view=document.querySelector('#view'), reading=document.querySelector('#reading');
+const background=document.createElement('canvas');
+background.width=canvas.width; background.height=canvas.height;
+const bg=background.getContext('2d');
+let gap=19, size=21, x=69, y=48;
+const contour=new Uint8Array(width*height);
+const clamp=(value,low,high)=>Math.max(low,Math.min(high,value));
+function shot(i,j){
+  if(j<16 || j>=80) return 0;
+  if(i>=20 && i<60) return 1;
+  if(i>=60+gap && i<100+gap) return 2;
+  return 0;
+}
+function counts(i,j){
+  let a=0,b=0;
+  const radius=(size-1)/2;
+  for(let row=Math.max(0,j-radius);row<=Math.min(height-1,j+radius);row++){
+    for(let col=Math.max(0,i-radius);col<=Math.min(width-1,i+radius);col++){
+      const pixel=contour[row*width+col];
+      if(pixel===1) a++;
+      if(pixel===2) b++;
+    }
+  }
+  return [a,b];
+}
+function buildLayout(){
+  for(let j=0;j<height;j++) for(let i=0;i<width;i++){
+    const s=shot(i,j);
+    const edge=s && (!shot(i-1,j)||!shot(i+1,j)||!shot(i,j-1)||!shot(i,j+1));
+    contour[j*width+i]=edge?s:0;
+  }
+  for(let j=0;j<height;j++) for(let i=0;i<width;i++){
+    const edge=contour[j*width+i],s=shot(i,j);
+    let color=s===1?'#d3e8e1':s===2?'#f2dfd2':'#fafbf8';
+    if(edge) color=edge===1?'#15746a':'#b05428';
+    else if(!s && view.value==='response'){
+      const [a,b]=counts(i,j);
+      if(a+b) color='hsl(263 38% '+(97-49*Math.min(1,(a+b)/(2*size)))+'%)';
+    }
+    bg.fillStyle=color; bg.fillRect(i*8,j*8,8,8);
+  }
+  bg.beginPath();
+  for(let i=0;i<=width;i++){bg.moveTo(i*8,0);bg.lineTo(i*8,height*8);}
+  for(let j=0;j<=height;j++){bg.moveTo(0,j*8);bg.lineTo(width*8,j*8);}
+  bg.strokeStyle='rgba(40,63,53,.10)';bg.lineWidth=.6;bg.stroke();
+  if(gap===0){
+    bg.save();bg.strokeStyle='#91486b';bg.lineWidth=2;bg.setLineDash([5,4]);
+    bg.beginPath();bg.moveTo(60*8,16*8);bg.lineTo(60*8,80*8);bg.stroke();bg.restore();
+  }
+  bg.textAlign='center';bg.font='500 30px Georgia';bg.fillStyle='#175e52';
+  bg.fillText('A',40*8,49*8);bg.fillStyle='#89421f';bg.fillText('B',(80+gap)*8,49*8);
+}
+function draw(){
+  const radius=(size-1)/2;
+  x=clamp(x,radius,width-1-radius);y=clamp(y,radius,height-1-radius);
+  ctx.drawImage(background,0,0);
+  const left=(x-radius)*8,top=(y-radius)*8,side=size*8;
+  ctx.save();ctx.strokeStyle='white';ctx.lineWidth=4;ctx.strokeRect(left,top,side,side);
+  ctx.strokeStyle='#243732';ctx.lineWidth=2;ctx.setLineDash([8,5]);ctx.strokeRect(left,top,side,side);
+  ctx.restore();ctx.fillStyle='#1b3029';ctx.fillRect(x*8,y*8,8,8);ctx.strokeStyle='white';ctx.strokeRect(x*8,y*8,8,8);
+  const [a,b]=counts(x,y);
+  reading.textContent='Response '+(a+b)+' / '+size**2+' = '+((a+b)/size**2).toFixed(5)
+    +(shot(x,y)?' · interior pixel, excluded from spacing':' · exterior pixel');
+}
+function rebuild(){buildLayout();draw();}
+gapControl.oninput=()=>{
+  gap=Number(gapControl.value);document.querySelector('#gapNumber').textContent=gap+' nm';
+  x=60+Math.floor((gap-1)/2);y=48;rebuild();
+};
+filterControl.onchange=()=>{size=Number(filterControl.value);rebuild();};
+view.onchange=rebuild;
+function pick(e){
+  const r=canvas.getBoundingClientRect();
+  x=Math.floor((e.clientX-r.left)*width/r.width);y=Math.floor((e.clientY-r.top)*height/r.height);draw();
+}
+canvas.onpointerdown=e=>{canvas.focus({preventScroll:true});canvas.setPointerCapture(e.pointerId);pick(e);};
+canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId)) pick(e);};
+canvas.onkeydown=e=>{
+  const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+  if(delta){e.preventDefault();x+=delta[0];y+=delta[1];draw();}
+};
+rebuild();
+</script>
+</body>
+</html>
