@@ -15,8 +15,10 @@ p{margin:5px 0 12px;color:#48615a}
 form,figcaption{display:flex;gap:12px 24px;align-items:center;flex-wrap:wrap}
 form{margin:14px 0}
 label{display:inline-flex;align-items:center;gap:8px}
-input{width:clamp(100px,16vw,190px);accent-color:#176e61}
+input[type="range"]{width:clamp(100px,16vw,190px);accent-color:#176e61}
+input[type="number"]{width:4.4em;border:1px solid #b0c3b9;border-radius:5px;background:white;color:inherit;padding:4px 6px;font:inherit;font-variant-numeric:tabular-nums}
 select{border:1px solid #b0c3b9;border-radius:5px;background:white;color:inherit;padding:4px;font:inherit}
+.kernel-group{display:inline-flex;align-items:center;gap:6px}
 figure{margin:0}
 canvas{width:100%;aspect-ratio:5/3;display:block;border:1px solid #aebfb5;border-radius:5px;background:#fff;touch-action:none;cursor:crosshair}
 canvas:focus-visible,input:focus-visible,select:focus-visible,.crumb:focus-visible{outline:3px solid #246aae;outline-offset:2px}
@@ -37,7 +39,8 @@ output{font-variant-numeric:tabular-nums}
 <p>Move the dashed window across the layout to sample its one-pixel outer contour. One grid cell represents 1 nm at wafer scale.</p>
 <form onsubmit="return false">
   <label>Gap <input id="gap" type="range" min="0" max="28" step="1" value="19"><output id="gapNumber" for="gap">19 nm</output></label>
-  <label>Filter <select id="kernel"><option value="5">5 × 5</option><option value="11">11 × 11</option><option value="21" selected>21 × 21</option></select></label>
+  <label>Filter <span class="kernel-group"><input id="kernel" type="number" min="1" max="95" step="1" value="21" list="kernelList" aria-label="Filter size (1 to 95)">× <output id="kernelMirror" for="kernel">21</output></span></label>
+  <datalist id="kernelList"><option value="5"></option><option value="11"></option><option value="15"></option><option value="21"></option><option value="31"></option><option value="41"></option></datalist>
   <label>View <select id="view"><option value="response">Spacing response</option><option value="layout">Layout only</option></select></label>
 </form>
 <figure>
@@ -55,12 +58,15 @@ output{font-variant-numeric:tabular-nums}
 const width=160, height=96, pixelsPerCell=8;
 const canvas=document.querySelector('#map'), ctx=canvas.getContext('2d');
 const gapControl=document.querySelector('#gap'), filterControl=document.querySelector('#kernel');
+const kernelMirror=document.querySelector('#kernelMirror');
 const view=document.querySelector('#view'), reading=document.querySelector('#reading');
 const background=document.createElement('canvas');
 background.width=canvas.width; background.height=canvas.height;
 const bg=background.getContext('2d');
 let gap=19, size=21, x=69, y=48;
 const contour=new Uint8Array(width*height);
+const prefA=new Int32Array((width+1)*(height+1));
+const prefB=new Int32Array((width+1)*(height+1));
 const clamp=(value,low,high)=>Math.max(low,Math.min(high,value));
 function shot(i,j){
   if(j<16 || j>=80) return 0;
@@ -68,23 +74,38 @@ function shot(i,j){
   if(i>=60+gap && i<100+gap) return 2;
   return 0;
 }
+function windowOffsets(){
+  const left=Math.floor((size-1)/2);
+  return [left, size-1-left];
+}
+function rectSum(pref,r0,c0,r1,c1){
+  const W=width+1;
+  return pref[(r1+1)*W+(c1+1)]-pref[r0*W+(c1+1)]-pref[(r1+1)*W+c0]+pref[r0*W+c0];
+}
 function counts(i,j){
-  let a=0,b=0;
-  const radius=(size-1)/2;
-  for(let row=Math.max(0,j-radius);row<=Math.min(height-1,j+radius);row++){
-    for(let col=Math.max(0,i-radius);col<=Math.min(width-1,i+radius);col++){
-      const pixel=contour[row*width+col];
-      if(pixel===1) a++;
-      if(pixel===2) b++;
-    }
-  }
-  return [a,b];
+  const [lo,hi]=windowOffsets();
+  const r0=Math.max(0,j-lo), r1=Math.min(height-1,j+hi);
+  const c0=Math.max(0,i-lo), c1=Math.min(width-1,i+hi);
+  return [rectSum(prefA,r0,c0,r1,c1), rectSum(prefB,r0,c0,r1,c1)];
 }
 function buildLayout(){
   for(let j=0;j<height;j++) for(let i=0;i<width;i++){
     const s=shot(i,j);
     const edge=s && (!shot(i-1,j)||!shot(i+1,j)||!shot(i,j-1)||!shot(i,j+1));
     contour[j*width+i]=edge?s:0;
+  }
+  prefA.fill(0); prefB.fill(0);
+  const W=width+1;
+  for(let j=0;j<height;j++){
+    let rowA=0, rowB=0;
+    for(let i=0;i<width;i++){
+      const p=contour[j*width+i];
+      if(p===1) rowA++;
+      else if(p===2) rowB++;
+      const idx=(j+1)*W+(i+1);
+      prefA[idx]=prefA[j*W+(i+1)]+rowA;
+      prefB[idx]=prefB[j*W+(i+1)]+rowB;
+    }
   }
   for(let j=0;j<height;j++) for(let i=0;i<width;i++){
     const edge=contour[j*width+i],s=shot(i,j);
@@ -108,10 +129,10 @@ function buildLayout(){
   bg.fillText('A',40*8,49*8);bg.fillStyle='#89421f';bg.fillText('B',(80+gap)*8,49*8);
 }
 function draw(){
-  const radius=(size-1)/2;
-  x=clamp(x,radius,width-1-radius);y=clamp(y,radius,height-1-radius);
+  const [lo,hi]=windowOffsets();
+  x=clamp(x,lo,width-1-hi);y=clamp(y,lo,height-1-hi);
   ctx.drawImage(background,0,0);
-  const left=(x-radius)*8,top=(y-radius)*8,side=size*8;
+  const left=(x-lo)*8,top=(y-lo)*8,side=size*8;
   ctx.save();ctx.strokeStyle='white';ctx.lineWidth=4;ctx.strokeRect(left,top,side,side);
   ctx.strokeStyle='#243732';ctx.lineWidth=2;ctx.setLineDash([8,5]);ctx.strokeRect(left,top,side,side);
   ctx.restore();ctx.fillStyle='#1b3029';ctx.fillRect(x*8,y*8,8,8);ctx.strokeStyle='white';ctx.strokeRect(x*8,y*8,8,8);
@@ -124,7 +145,23 @@ gapControl.oninput=()=>{
   gap=Number(gapControl.value);document.querySelector('#gapNumber').textContent=gap+' nm';
   x=60+Math.floor((gap-1)/2);y=48;rebuild();
 };
-filterControl.onchange=()=>{size=Number(filterControl.value);rebuild();};
+function applyKernel(normalize){
+  const parsed=Number.parseInt(filterControl.value,10);
+  if(Number.isNaN(parsed)){
+    if(normalize){filterControl.value=String(size);kernelMirror.textContent=String(size);}
+    return;
+  }
+  const next=clamp(parsed,1,95);
+  if(normalize) filterControl.value=String(next);
+  if(parsed>=1 && parsed<=95 || normalize){
+    size=next;
+    kernelMirror.textContent=String(size);
+    rebuild();
+  }
+}
+filterControl.oninput=()=>applyKernel(false);
+filterControl.onchange=()=>applyKernel(true);
+filterControl.onblur=()=>applyKernel(true);
 view.onchange=rebuild;
 function pick(e){
   const r=canvas.getBoundingClientRect();
