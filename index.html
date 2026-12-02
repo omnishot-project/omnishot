@@ -386,6 +386,64 @@ figure.demo-fig{margin:0}
   color:var(--muted);
 }
 .demo-notes strong{color:var(--ink)}
+.threshold-box{
+  margin-top:14px;
+  padding:14px 16px;
+  border:1px solid var(--border);
+  border-radius:var(--radius-sm);
+  background:var(--surface-tint);
+  font-size:.86rem;
+  color:var(--muted);
+}
+.threshold-head{
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:8px 16px;
+  flex-wrap:wrap;
+  margin-bottom:8px;
+}
+.threshold-head h3{
+  margin:0;
+  font-size:.94rem;
+  font-weight:700;
+  color:var(--ink);
+}
+.threshold-formula{
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  font-size:.81rem;
+  color:var(--teal-dark);
+  background:var(--teal-soft);
+  padding:3px 9px;
+  border-radius:999px;
+  font-weight:600;
+}
+.threshold-box p{
+  margin:0 0 10px;
+  line-height:1.55;
+}
+.threshold-metrics{
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:8px;
+}
+.threshold-metric{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:var(--radius-sm);
+  padding:8px 10px;
+}
+.threshold-metric .tm-label{
+  font-size:.74rem;
+  color:var(--muted);
+}
+.threshold-metric .tm-val{
+  font-size:.88rem;
+  font-weight:700;
+  color:var(--ink);
+  font-variant-numeric:tabular-nums;
+  margin-top:2px;
+}
 
 /* Benchmarks Toolbar & Grid */
 .bench-toolbar{
@@ -736,7 +794,7 @@ footer{
   .bench-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
 @media (max-width:860px){
-  .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stats-grid,.threshold-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
   .demo-notes,.download-grid{grid-template-columns:1fr}
   .bench-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
   .modal-dialog{grid-template-columns:1fr}
@@ -871,8 +929,36 @@ footer{
 
       <div class="demo-notes">
         <div><strong>Contour-only convolution:</strong> Only exterior pixels are scored, so adjacent shots belonging to the same polygon do not trigger false spacing penalties.</div>
-        <div><strong>20 nm spacing rule (21 × 21):</strong> At 19 nm gap, both parallel edges span the window (<code>42 / 441 ≈ 0.09524</code>), exceeding the soft threshold <code>θ_SRC = 0.095</code>.</div>
-        <div><strong>Controls:</strong> Click or drag anywhere on the grid, or focus the canvas and step pixel-by-pixel using the arrow keys.</div>
+        <div><strong>Fixed rule → fixed kernel:</strong> For a given technology node and pitch, the minimum spacing rule <code>d_min</code> is fixed, which fixes the box-filter size <code>k = d_min / pitch + 1</code> (e.g., 20 nm at 1 nm/px → <code>21 × 21</code>).</div>
+        <div><strong>Controls:</strong> Click or drag anywhere on the grid, adjust <strong>Filter</strong> to inspect other kernel sizes, or focus the canvas and step pixel-by-pixel with the arrow keys.</div>
+      </div>
+
+      <div class="threshold-box" aria-live="polite">
+        <div class="threshold-head">
+          <h3>How the SRC Threshold <code>θ<sub>SRC</sub></code> Is Chosen (Kernel–Threshold Mapping)</h3>
+          <span class="threshold-formula">k = d_min / pitch + 1 &nbsp;→&nbsp; θ_SRC(k) ≲ 2 / k</span>
+        </div>
+        <p>
+          At a given technology node, the minimum inter-polygon spacing rule <code>d_min</code> is fixed, so the normalized box-filter kernel size <code>k × k</code> (each weight <code>1 / k²</code>) is also fixed—creating a deterministic mapping between kernel size <code>k</code> and threshold <code>θ<sub>SRC</sub></code> with no per-layout manual tuning. When the gap is legal (<code>≥ d_min</code>), at most one 1-pixel outer contour can span the window, capping the response at <code>k / k² = 1 / k</code>. When the gap violates the rule (<code>&lt; d_min</code>), both parallel outer contours enter the window simultaneously and raise the response to <code>2k / k² = 2 / k</code>. Setting <code>θ<sub>SRC</sub></code> just below <code>2 / k</code> (e.g., for <code>k = 21</code>, <code>42 / 441 ≈ 0.09524 → θ<sub>SRC</sub> = 0.095</code>) cleanly separates spacing violations from legal edges.
+        </p>
+        <div class="threshold-metrics">
+          <div class="threshold-metric">
+            <div class="tm-label">Active kernel &amp; implied rule</div>
+            <div class="tm-val" id="tmKernel">21 × 21 (d_min = 20 nm)</div>
+          </div>
+          <div class="threshold-metric">
+            <div class="tm-label">Single-contour ceiling (1 / k)</div>
+            <div class="tm-val" id="tmSingle">21 / 441 = 0.04762</div>
+          </div>
+          <div class="threshold-metric">
+            <div class="tm-label">Dual-contour violation (2 / k)</div>
+            <div class="tm-val" id="tmDual">42 / 441 = 0.09524</div>
+          </div>
+          <div class="threshold-metric">
+            <div class="tm-label">Mapped threshold θ_SRC(k)</div>
+            <div class="tm-val" id="tmTheta">0.095</div>
+          </div>
+        </div>
       </div>
     </div>
   </section>
@@ -996,6 +1082,32 @@ footer{
   const thresholdBadge=document.querySelector('#thresholdBadge');
   const gapNumber=document.querySelector('#gapNumber');
   const presetButtons=[...document.querySelectorAll('.chip-btn')];
+  const tmKernel=document.querySelector('#tmKernel');
+  const tmSingle=document.querySelector('#tmSingle');
+  const tmDual=document.querySelector('#tmDual');
+  const tmTheta=document.querySelector('#tmTheta');
+
+  function mappedTheta(k){
+    if(k<2) return null;
+    if(k===21) return 0.095;
+    return Math.floor((2/k - 1e-6)*1000)/1000;
+  }
+
+  function updateMappingReadout(){
+    const k2=size*size;
+    if(size<2){
+      tmKernel.textContent=size+' × '+size+' (no spacing gap)';
+      tmSingle.textContent='1 / 1 = 1.00000';
+      tmDual.textContent='—';
+      tmTheta.textContent='N/A';
+      return;
+    }
+    const theta=mappedTheta(size);
+    tmKernel.textContent=size+' × '+size+' (d_min = '+(size-1)+' nm)';
+    tmSingle.textContent=size+' / '+k2+' = '+(1/size).toFixed(5);
+    tmDual.textContent=(2*size)+' / '+k2+' = '+(2/size).toFixed(5);
+    tmTheta.textContent=theta.toFixed(3)+(size===21?' (paper default)':'');
+  }
 
   const background=document.createElement('canvas');
   background.width=canvas.width; background.height=canvas.height;
@@ -1094,16 +1206,17 @@ footer{
     reading.textContent='Response '+(a+b)+' / '+(size*size)+' = '+resp.toFixed(5)
       +(inside?' · interior pixel, excluded from spacing':' · exterior pixel');
 
+    const theta=mappedTheta(size);
     if(inside){
       thresholdBadge.className='status-badge neutral';
       thresholdBadge.textContent='Excluded (interior)';
-    }else if(size===21){
-      if(resp>0.095){
+    }else if(theta!==null){
+      if(resp>theta){
         thresholdBadge.className='status-badge warn';
-        thresholdBadge.textContent='> θ_SRC (0.095) · Spacing penalty';
+        thresholdBadge.textContent='> θ_SRC ('+theta.toFixed(3)+') · Spacing penalty';
       }else{
         thresholdBadge.className='status-badge ok';
-        thresholdBadge.textContent='≤ θ_SRC (0.095) · Clear';
+        thresholdBadge.textContent='≤ θ_SRC ('+theta.toFixed(3)+') · Clear';
       }
     }else{
       thresholdBadge.className='status-badge neutral';
@@ -1111,7 +1224,7 @@ footer{
     }
   }
 
-  function rebuild(){buildLayout();draw();syncPresets();}
+  function rebuild(){buildLayout();updateMappingReadout();draw();syncPresets();}
 
   gapControl.oninput=()=>{
     gap=Number(gapControl.value);

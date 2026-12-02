@@ -30,6 +30,9 @@ figcaption{margin-top:9px;font-size:.9rem}
 output{font-variant-numeric:tabular-nums}
 #reading{font-weight:600}
 #gapNumber{min-width:3.3em}
+.note{margin-top:14px;padding:12px 15px;border:1px solid #d3ded7;border-radius:6px;background:#f3f6f1;font-size:.9rem;color:#48615a;line-height:1.55}
+.note strong{color:#1d3431}
+.note code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.86em;background:#e3f1ec;color:#105b53;padding:1px 5px;border-radius:4px}
 </style>
 </head>
 <body>
@@ -52,6 +55,7 @@ output{font-variant-numeric:tabular-nums}
     <span id="reading" role="status"></span>
   </figcaption>
 </figure>
+<div class="note" id="thresholdNote" aria-live="polite"></div>
 </main>
 <script>
 'use strict';
@@ -60,6 +64,24 @@ const canvas=document.querySelector('#map'), ctx=canvas.getContext('2d');
 const gapControl=document.querySelector('#gap'), filterControl=document.querySelector('#kernel');
 const kernelMirror=document.querySelector('#kernelMirror');
 const view=document.querySelector('#view'), reading=document.querySelector('#reading');
+const thresholdNote=document.querySelector('#thresholdNote');
+function mappedTheta(k){
+  if(k<2) return null;
+  if(k===21) return 0.095;
+  return Math.floor((2/k - 1e-6)*1000)/1000;
+}
+function updateThresholdNote(){
+  const k2=size*size;
+  if(size<2){
+    thresholdNote.innerHTML='<strong>Kernel–threshold mapping:</strong> Choose a filter size <code>k ≥ 2</code> to define a minimum spacing rule <code>d_min = k − 1 nm</code>.';
+    return;
+  }
+  const theta=mappedTheta(size);
+  thresholdNote.innerHTML=
+    '<strong>How θ<sub>SRC</sub> is chosen (kernel–threshold mapping):</strong> Under a fixed technology node and 1 nm/pixel pitch, the minimum spacing rule <code>d_min = '+(size-1)+' nm</code> fixes the box-filter size to <code>k = d_min + 1 = '+size+'</code> (<code>'+size+' × '+size+'</code>, normalized by <code>1 / '+k2+'</code>). '
+    +'A legal gap (<code>≥ '+(size-1)+' nm</code>) intersects at most one outer contour (response ≤ <code>'+size+' / '+k2+' = '+(1/size).toFixed(5)+'</code>), whereas a spacing violation (<code>&lt; '+(size-1)+' nm</code>) brings both parallel contours into the window (response = <code>'+(2*size)+' / '+k2+' = '+(2/size).toFixed(5)+'</code>). '
+    +'This directly maps the fixed kernel size <code>k</code> to the threshold <code>θ_SRC('+size+') = '+theta.toFixed(3)+'</code> (just below <code>2 / k</code>), requiring no manual per-layout threshold tuning.';
+}
 const background=document.createElement('canvas');
 background.width=canvas.width; background.height=canvas.height;
 const bg=background.getContext('2d');
@@ -137,10 +159,16 @@ function draw(){
   ctx.strokeStyle='#243732';ctx.lineWidth=2;ctx.setLineDash([8,5]);ctx.strokeRect(left,top,side,side);
   ctx.restore();ctx.fillStyle='#1b3029';ctx.fillRect(x*8,y*8,8,8);ctx.strokeStyle='white';ctx.strokeRect(x*8,y*8,8,8);
   const [a,b]=counts(x,y);
-  reading.textContent='Response '+(a+b)+' / '+size**2+' = '+((a+b)/size**2).toFixed(5)
-    +(shot(x,y)?' · interior pixel, excluded from spacing':' · exterior pixel');
+  const resp=(a+b)/(size*size);
+  const theta=mappedTheta(size);
+  const status=shot(x,y)
+    ?' · interior pixel, excluded from spacing'
+    :(theta!==null
+      ?(resp>theta?' · > θ_SRC ('+theta.toFixed(3)+'), spacing penalty':' · ≤ θ_SRC ('+theta.toFixed(3)+'), clear')
+      :' · exterior pixel');
+  reading.textContent='Response '+(a+b)+' / '+size**2+' = '+resp.toFixed(5)+status;
 }
-function rebuild(){buildLayout();draw();}
+function rebuild(){buildLayout();updateThresholdNote();draw();}
 gapControl.oninput=()=>{
   gap=Number(gapControl.value);document.querySelector('#gapNumber').textContent=gap+' nm';
   x=60+Math.floor((gap-1)/2);y=48;rebuild();
