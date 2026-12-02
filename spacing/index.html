@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>OmniShot MWCO · Polygon spacing</title>
+<title>OmniShot MWCO · Convolution-Based SRC (Polygon Spacing)</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#fafbf8;color:#1d3431;font:16px/1.45 Inter,system-ui,-apple-system,sans-serif}
@@ -35,8 +35,8 @@ output{font-variant-numeric:tabular-nums}
 <body>
 <main>
 <a class="crumb" href="../">← OmniShot MWCO</a>
-<h1>Polygon spacing</h1>
-<p>Move the dashed window across the layout to sample its one-pixel outer contour. One grid cell represents 1 nm at wafer scale.</p>
+<h1>Convolution-Based SRC: Polygon Spacing</h1>
+<p>Interactive demo of OmniShot’s Shot-Rule Check (SRC) via outer-contour convolution. Move the dashed box-filter window across the 1 nm/pixel wafer grid: gap pixels whose window spans both opposing contours trigger a high spacing response (e.g., 42 / 441 ≈ 0.09524 &gt; θ<sub>SRC</sub> = 0.095 at 19 nm gap with a 21 × 21 filter), while interior pixels are excluded.</p>
 <form onsubmit="return false">
   <label>Gap <input id="gap" type="range" min="0" max="28" step="1" value="19"><output id="gapNumber" for="gap">19 nm</output></label>
   <label>Filter <span class="kernel-group"><input id="kernel" type="number" min="1" max="95" step="1" value="21" list="kernelList" aria-label="Filter size (1 to 95)">× <output id="kernelMirror" for="kernel">21</output></span></label>

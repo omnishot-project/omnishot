@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="OmniShot MWCO companion site featuring the interactive polygon spacing (SRC) demonstration and the 20-pattern MWCO benchmark suite in GDSII and PNG formats.">
-<title>OmniShot MWCO · Benchmarks & Interactive Spacing Demo</title>
+<meta name="description" content="OmniShot MWCO companion site featuring the interactive Convolution-Based Shot-Rule Check (SRC) polygon spacing demonstration and the 20-pattern MWCO benchmark suite in GDSII and PNG formats.">
+<title>OmniShot MWCO · Benchmarks &amp; Convolution-Based SRC Demo</title>
 <style>
 :root{
   --bg:#fafbf8;
@@ -761,10 +761,10 @@ footer{
       <span>OmniShot MWCO</span>
     </a>
     <nav class="nav-links" aria-label="Primary">
-      <a href="#demo">Spacing Demo</a>
+      <a href="#demo">SRC Spacing Demo</a>
       <a href="#benchmarks">Benchmarks (20)</a>
       <a href="#downloads">Downloads</a>
-      <a class="nav-pill" href="./spacing/">Standalone Demo ↗</a>
+      <a class="nav-pill" href="./spacing/">Standalone SRC Demo ↗</a>
     </nav>
   </div>
 </header>
@@ -775,13 +775,13 @@ footer{
     <h1>OmniShot MWCO</h1>
     <p class="hero-sub">Learning the Flow of Shots in Mask-Wafer Co-Optimization</p>
     <p class="hero-desc">
-      Companion webpage providing the interactive <strong>Polygon Spacing (SRC)</strong> contour convolution visualizer
+      Companion webpage providing an interactive visualizer for <strong>Convolution-Based Shot-Rule Check (SRC)</strong> on polygon spacing
       and the complete <strong>20-pattern MWCO benchmark suite</strong> (10 lithographically critical complex patterns
       <code>M1–M10</code> and 10 2D CPU layouts <code>CPU1–CPU10</code>) in both GDSII and raster PNG formats.
     </p>
     <div class="hero-actions">
       <a class="btn btn-primary" href="#benchmarks">Browse 20 Benchmarks</a>
-      <a class="btn" href="#demo">Interactive Spacing Demo</a>
+      <a class="btn" href="#demo">Try SRC Spacing Demo</a>
       <a class="btn" href="./downloads/mwco_benchmark.zip" download>Download All 20 (.zip · 24 KB)</a>
     </div>
     <div class="stats-grid" aria-label="Resource highlights">
@@ -795,26 +795,26 @@ footer{
       </div>
       <div class="stat-card">
         <div class="stat-value">GDSII + 2048² PNG</div>
-        <div class="stat-label">Paired vector layouts & binary rasters</div>
+        <div class="stat-label">Paired vector layouts &amp; binary rasters</div>
       </div>
       <div class="stat-card">
-        <div class="stat-value">21 × 21 · θ = 0.095</div>
-        <div class="stat-label">Interactive outer-contour spacing check</div>
+        <div class="stat-value">21 × 21 · θ<sub>SRC</sub> = 0.095</div>
+        <div class="stat-label">Convolution-based SRC spacing check</div>
       </div>
     </div>
   </section>
 
-  <!-- Section 1: Interactive Polygon Spacing Demo -->
+  <!-- Section 1: Interactive Convolution-Based SRC Demo -->
   <section id="demo" aria-labelledby="demo-title">
     <div class="section-head">
       <div>
-        <h2 id="demo-title">Polygon Spacing Demo</h2>
+        <h2 id="demo-title">Convolution-Based Shot-Rule Check (SRC): Polygon Spacing</h2>
         <p class="section-lead">
-          Move the dashed box-filter window across the layout to sample its one-pixel outer contour.
-          One grid cell represents <strong>1 nm</strong> at wafer scale; internal fracture boundaries are excluded from the convolution.
+          Interactive visualization of how OmniShot detects inter-polygon spacing violations via outer-contour convolution.
+          Move the dashed box-filter window across the <strong>1 nm/pixel</strong> wafer grid: when two polygons fall closer than the minimum spacing, both outer contours enter the same window and push the exterior response above <code>θ_SRC</code>, while interior pixels and shared fracture edges are excluded.
         </p>
       </div>
-      <a class="btn btn-sm" href="./spacing/" target="_blank" rel="noopener">Open standalone demo ↗</a>
+      <a class="btn btn-sm" href="./spacing/" target="_blank" rel="noopener">Open standalone SRC demo ↗</a>
     </div>
 
     <div class="panel">
@@ -943,8 +943,8 @@ footer{
 
 <footer>
   <div class="footer-inner">
-    <span><strong>OmniShot MWCO</strong> · Interactive Spacing Demo &amp; 20-Pattern Benchmark Suite</span>
-    <span><a href="./spacing/">Standalone Demo</a> · <a href="./benchmark/LICENSE">Benchmark License (MIT)</a></span>
+    <span><strong>OmniShot MWCO</strong> · Convolution-Based SRC Demo &amp; 20-Pattern Benchmark Suite</span>
+    <span><a href="./spacing/">Standalone SRC Demo</a> · <a href="./benchmark/LICENSE">Benchmark License (MIT)</a></span>
   </div>
 </footer>
 
